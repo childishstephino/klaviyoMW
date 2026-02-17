@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Newsletter Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161920;
+    --surface2: #1e2230;
+    --border: #2a2f3f;
+    --main: #6ee7b7;
+    --mini: #f59e0b;
+    --accent: #818cf8;
+    --red: #f87171;
+    --green: #34d399;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    padding: 32px 24px;
+  }
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 36px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .brand h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #fff;
+  }
+  .brand p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .legend {
+    display: flex; gap: 20px; align-items: center; flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* DATE FILTERS */
+  .filter-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .filter-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  .range-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .range-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 7px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .range-btn:hover { border-color: var(--accent); color: var(--text); }
+  .range-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .divider { width: 1px; height: 28px; background: var(--border); }
+  .custom-dates { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .custom-dates label { color: var(--muted); font-size: 11px; }
+  .date-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    outline: none;
+    transition: border 0.15s;
+  }
+  .date-input:focus { border-color: var(--accent); }
+  .apply-btn {
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 7px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: opacity 0.15s;
+  }
+  .apply-btn:hover { opacity: 0.85; }
+
+  /* TYPE FILTER */
+  .type-filter { display: flex; gap: 6px; margin-left: auto; }
+  .type-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .type-btn.main.active { background: var(--main); border-color: var(--main); color: #0d0f14; }
+  .type-btn.mini.active { background: var(--mini); border-color: var(--mini); color: #0d0f14; }
+  .type-btn.all.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* KPI CARDS */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .kpi-card.main::before { background: var(--main); }
+  .kpi-card.mini::before { background: var(--mini); }
+  .kpi-card.neutral::before { background: var(--accent); }
+  .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .kpi-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+  }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .kpi-delta {
+    font-size: 12px;
+    font-weight: 500;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .kpi-delta.up { color: var(--green); }
+  .kpi-delta.down { color: var(--red); }
+  .kpi-delta.neutral { color: var(--muted); }
+
+  /* SECTION HEADERS */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .section-tag {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .tag-main { background: rgba(110,231,183,0.15); color: var(--main); }
+  .tag-mini { background: rgba(245,158,11,0.15); color: var(--mini); }
+
+  /* CHARTS */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .chart-card.wide { grid-column: 1 / -1; }
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .chart-wrap { position: relative; height: 240px; }
+  .chart-wrap.tall { height: 300px; }
+
+  /* AB TABLE */
+  .ab-section { margin-bottom: 28px; }
+  .ab-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .ab-table thead th {
+    background: var(--surface2);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-size: 10px;
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .ab-table tbody tr { border-bottom: 1px solid var(--border); }
+  .ab-table tbody tr:hover { background: var(--surface2); }
+  .ab-table tbody td { padding: 10px 14px; vertical-align: middle; }
+  .ab-table .campaign-group {
+    background: var(--surface2);
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .winner-badge {
+    display: inline-block;
+    background: rgba(52,211,153,0.15);
+    color: var(--green);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(52,211,153,0.3);
+  }
+  .pct-cell { display: flex; align-items: center; gap: 8px; }
+  .pct-bar-wrap { flex: 1; height: 4px; background: var(--surface2); border-radius: 2px; }
+  .pct-bar { height: 100%; border-radius: 2px; transition: width 0.4s; }
+  .pct-main { background: var(--main); }
+  .pct-mini { background: var(--mini); }
+  .delta-pill {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .delta-up { background: rgba(52,211,153,0.15); color: var(--green); }
+  .delta-down { background: rgba(248,113,113,0.15); color: var(--red); }
+  .delta-flat { background: rgba(100,116,139,0.15); color: var(--muted); }
+
+  /* CAMPAIGN TABLE */
+  .campaign-table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .campaign-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .campaign-table thead th {
+    background: var(--surface2);
+    color: var(--muted);
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  .campaign-table thead th:hover { color: var(--text); }
+  .campaign-table tbody tr { border-bottom: 1px solid var(--border); }
+  .campaign-table tbody tr:hover { background: rgba(30,34,48,0.6); }
+  .campaign-table tbody td { padding: 10px 14px; }
+  .type-pill {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .pill-main { background: rgba(110,231,183,0.12); color: var(--main); }
+  .pill-mini { background: rgba(245,158,11,0.12); color: var(--mini); }
+  .rate-value { font-weight: 500; }
+  .rate-good { color: var(--green); }
+  .rate-warn { color: var(--mini); }
+  .rate-bad { color: var(--red); }
+
+  /* NO DATA */
+  .no-data {
+    text-align: center;
+    padding: 48px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  #campaignCount {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Newsletter Performance</h1>
+    <p>Muscle Whisperer &nbsp;·&nbsp; Klaviyo Campaign Analytics</p>
+  </div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--main)"></div> Main NL (Weekly)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--mini)"></div> Mini NL (Promo)</div>
+  </div>
+</header>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <span class="filter-label">Range</span>
+  <div class="range-btns">
+    <button class="range-btn" data-days="30" onclick="setRange(30)">30d</button>
+    <button class="range-btn" data-days="60" onclick="setRange(60)">60d</button>
+    <button class="range-btn" data-days="90" onclick="setRange(90)">90d</button>
+    <button class="range-btn active" data-days="0" onclick="setRange(0)">All time</button>
+  </div>
+  <div class="divider"></div>
+  <div class="custom-dates">
+    <label>From</label>
+    <input type="date" class="date-input" id="startDate" value="2025-10-01">
+    <label>To</label>
+    <input type="date" class="date-input" id="endDate" value="2026-02-13">
+    <button class="apply-btn" onclick="applyCustom()">Apply</button>
+  </div>
+  <div class="divider"></div>
+  <div class="type-filter">
+    <button class="type-btn all active" onclick="setType('all')">All</button>
+    <button class="type-btn main" onclick="setType('main')">Main NL</button>
+    <button class="type-btn mini" onclick="setType('mini')">Mini NL</button>
+  </div>
+</div>
+
+<!-- KPI CARDS -->
+<div class="kpi-grid" id="kpiGrid"></div>
+
+<!-- CHARTS ROW 1 -->
+<div class="charts-grid">
+  <div class="chart-card wide">
+    <div class="chart-title">Open Rate Over Time — Main NL vs Mini NL</div>
+    <div class="chart-wrap tall"><canvas id="openRateChart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Click Rate by Campaign</div>
+    <div class="chart-wrap"><canvas id="clickRateChart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Monthly Send Volume</div>
+    <div class="chart-wrap"><canvas id="volumeChart"></canvas></div>
+  </div>
+</div>
+
+<!-- A/B TEST SECTION -->
+<div class="ab-section">
+  <div class="section-header">
+    <span class="section-title">A/B Test Breakdown</span>
+    <span class="section-tag tag-mini">Promo Campaigns</span>
+  </div>
+  <div class="campaign-table-wrap">
+    <table class="ab-table">
+      <thead>
+        <tr>
+          <th>Campaign / Variant</th>
+          <th>Date</th>
+          <th>Recipients</th>
+          <th>Open Rate</th>
+          <th>Click Rate</th>
+          <th>Unsubs</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody id="abBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ALL CAMPAIGNS TABLE -->
+<div>
+  <div class="section-header">
+    <span class="section-title">All Campaigns</span>
+    <span id="campaignCount"></span>
+  </div>
+  <div class="campaign-table-wrap">
+    <table class="campaign-table">
+      <thead>
+        <tr>
+          <th onclick="sortTable('name')">Campaign ↕</th>
+          <th onclick="sortTable('date')">Date ↕</th>
+          <th>Type</th>
+          <th onclick="sortTable('recipients')">Recipients ↕</th>
+          <th onclick="sortTable('openRate')">Open Rate ↕</th>
+          <th onclick="sortTable('clickRate')">Click Rate ↕</th>
+          <th onclick="sortTable('unsubs')">Unsubs ↕</th>
+        </tr>
+      </thead>
+      <tbody id="campaignBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ── RAW DATA ──────────────────────────────────────────────────────────────────
+const RAW = [
+  {name:"The Muscle Whisperer Weekly 5th October 2025",variant:"n/a",date:"2025-10-05",recipients:23249,opens:11466,openRate:49.36,clicks:424,clickRate:1.82,unsubs:99,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 12th October 2025",variant:"n/a",date:"2025-10-12",recipients:23299,opens:11395,openRate:48.95,clicks:412,clickRate:1.77,unsubs:80,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 19th October 2025",variant:"n/a",date:"2025-10-19",recipients:23350,opens:11326,openRate:48.53,clicks:371,clickRate:1.59,unsubs:75,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 26th October 2025",variant:"n/a",date:"2025-10-26",recipients:23411,opens:11507,openRate:49.18,clicks:317,clickRate:1.35,unsubs:85,winner:"n/a",type:"main"},
+  {name:"Q&A PROMO NL",variant:"V1: General",date:"2025-10-31",recipients:3218,opens:1631,openRate:50.70,clicks:43,clickRate:1.34,unsubs:17,winner:"N",type:"mini"},
+  {name:"Q&A PROMO NL",variant:"V2: Client Management & Protection",date:"2025-10-31",recipients:3226,opens:1640,openRate:50.84,clicks:21,clickRate:0.65,unsubs:7,winner:"N",type:"mini"},
+  {name:"Q&A PROMO NL",variant:"V3: Workload & Burnout Prevention",date:"2025-10-31",recipients:3219,opens:1637,openRate:50.89,clicks:48,clickRate:1.49,unsubs:11,winner:"Y",type:"mini"},
+  {name:"Q&A PROMO NL",variant:"V4: Pricing & Value",date:"2025-10-31",recipients:3218,opens:1669,openRate:51.87,clicks:32,clickRate:0.99,unsubs:7,winner:"N",type:"mini"},
+  {name:"Q&A PROMO NL",variant:"V3: Workload & Burnout Prevention (Winner send)",date:"2025-10-31",recipients:10525,opens:5414,openRate:51.47,clicks:163,clickRate:1.55,unsubs:29,winner:"Y",type:"mini"},
+  {name:"The Muscle Whisperer Weekly 2nd November 2025",variant:"n/a",date:"2025-11-02",recipients:23401,opens:11905,openRate:50.92,clicks:359,clickRate:1.54,unsubs:96,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 9th November 2025",variant:"n/a",date:"2025-11-09",recipients:23402,opens:11840,openRate:50.63,clicks:385,clickRate:1.65,unsubs:103,winner:"n/a",type:"main"},
+  {name:"PODCAST E24 PROMO NL",variant:"V1: GENERAL",date:"2025-11-14",recipients:3906,opens:2038,openRate:52.19,clicks:30,clickRate:0.77,unsubs:12,winner:"N",type:"mini"},
+  {name:"PODCAST E24 PROMO NL",variant:"V1: The Authenticity Chain Hook",date:"2025-11-14",recipients:3901,opens:1982,openRate:50.81,clicks:22,clickRate:0.56,unsubs:16,winner:"N",type:"mini"},
+  {name:"PODCAST E24 PROMO NL",variant:"V2: The Pain Point/Solution Hook",date:"2025-11-14",recipients:3907,opens:2002,openRate:51.29,clicks:41,clickRate:1.05,unsubs:9,winner:"Y",type:"mini"},
+  {name:"PODCAST E24 PROMO NL",variant:"V2: Pain Point Winner send",date:"2025-11-14",recipients:11679,opens:6081,openRate:52.08,clicks:110,clickRate:0.94,unsubs:35,winner:"Y",type:"mini"},
+  {name:"The Muscle Whisperer Weekly 16th November 2025",variant:"n/a",date:"2025-11-16",recipients:23371,opens:11705,openRate:50.09,clicks:361,clickRate:1.54,unsubs:73,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 23rd November 2025",variant:"n/a",date:"2025-11-23",recipients:23423,opens:11331,openRate:48.39,clicks:374,clickRate:1.60,unsubs:89,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 30th November 2025",variant:"n/a",date:"2025-11-30",recipients:23414,opens:11264,openRate:48.18,clicks:336,clickRate:1.44,unsubs:119,winner:"n/a",type:"main"},
+  {name:"Q&A E3 PROMO NL",variant:"GENERAL",date:"2025-12-05",recipients:3269,opens:1681,openRate:51.47,clicks:32,clickRate:0.98,unsubs:7,winner:"Y",type:"mini"},
+  {name:"Q&A E3 PROMO NL",variant:"BOUNDARIES",date:"2025-12-05",recipients:3275,opens:1632,openRate:49.88,clicks:23,clickRate:0.70,unsubs:16,winner:"N",type:"mini"},
+  {name:"Q&A E3 PROMO NL",variant:"GENERAL (Winner send)",date:"2025-12-05",recipients:16826,opens:8753,openRate:52.06,clicks:161,clickRate:0.96,unsubs:55,winner:"Y",type:"mini"},
+  {name:"PODCAST E25 PROMO NL",variant:"GENERAL",date:"2025-12-12",recipients:3846,opens:1967,openRate:51.15,clicks:26,clickRate:0.68,unsubs:16,winner:"N",type:"mini"},
+  {name:"PODCAST E25 PROMO NL",variant:"The Relatable Boundary (Winner send)",date:"2025-12-12",recipients:11636,opens:6081,openRate:52.30,clicks:100,clickRate:0.86,unsubs:33,winner:"Y",type:"mini"},
+  {name:"The Muscle Whisperer Weekly 14th December 2025",variant:"n/a",date:"2025-12-14",recipients:23296,opens:11480,openRate:49.31,clicks:254,clickRate:1.09,unsubs:72,winner:"n/a",type:"main"},
+  {name:"Xmas Gift Guide 21st December 2025",variant:"n/a",date:"2025-12-16",recipients:23217,opens:11687,openRate:50.35,clicks:381,clickRate:1.64,unsubs:81,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 21st December 2025",variant:"n/a",date:"2025-12-28",recipients:23265,opens:11593,openRate:49.88,clicks:312,clickRate:1.34,unsubs:95,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 4th January 2026",variant:"n/a",date:"2026-01-04",recipients:23281,opens:10947,openRate:47.07,clicks:370,clickRate:1.59,unsubs:107,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 11th January 2026",variant:"n/a",date:"2026-01-11",recipients:23256,opens:11728,openRate:50.46,clicks:346,clickRate:1.49,unsubs:102,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 18th January 2026",variant:"n/a",date:"2026-01-18",recipients:23257,opens:11673,openRate:50.24,clicks:422,clickRate:1.82,unsubs:105,winner:"n/a",type:"main"},
+  {name:"The Muscle Whisperer Weekly 25th January 2026",variant:"n/a",date:"2026-01-25",recipients:23307,opens:11572,openRate:49.68,clicks:387,clickRate:1.66,unsubs:100,winner:"n/a",type:"main"},
+  {name:"Q&A E4 PROMO NL",variant:"GENERAL",date:"2026-01-26",recipients:3866,opens:2057,openRate:53.25,clicks:42,clickRate:1.09,unsubs:15,winner:"Y",type:"mini"},
+  {name:"Q&A E4 PROMO NL",variant:"FEAR OF REVIEWS",date:"2026-01-26",recipients:3853,opens:1928,openRate:50.09,clicks:32,clickRate:0.83,unsubs:18,winner:"N",type:"mini"},
+  {name:"Q&A E4 PROMO NL",variant:"CPD COURSES",date:"2026-01-26",recipients:3848,opens:2015,openRate:52.41,clicks:29,clickRate:0.75,unsubs:12,winner:"N",type:"mini"},
+  {name:"Q&A E4 PROMO NL",variant:"GENERAL (Winner send)",date:"2026-01-26",recipients:11538,opens:6021,openRate:52.21,clicks:134,clickRate:1.16,unsubs:40,winner:"Y",type:"mini"},
+  {name:"The Muscle Whisperer Weekly 1st February 2026",variant:"n/a",date:"2026-02-01",recipients:23245,opens:11356,openRate:48.89,clicks:280,clickRate:1.21,unsubs:84,winner:"n/a",type:"main"},
+  {name:"PODCAST E26 PROMO NL",variant:"GENERAL",date:"2026-02-02",recipients:3850,opens:1993,openRate:51.77,clicks:35,clickRate:0.91,unsubs:7,winner:"N",type:"mini"},
+  {name:"PODCAST E26 PROMO NL",variant:"Clinical Deep Dive",date:"2026-02-02",recipients:3860,opens:1985,openRate:51.47,clicks:46,clickRate:1.19,unsubs:15,winner:"Y",type:"mini"},
+  {name:"PODCAST E26 PROMO NL",variant:"The Industry Gap",date:"2026-02-02",recipients:3856,opens:1976,openRate:51.30,clicks:23,clickRate:0.60,unsubs:14,winner:"N",type:"mini"},
+  {name:"PODCAST E26 PROMO NL",variant:"Clinical Deep Dive (Winner send)",date:"2026-02-02",recipients:11564,opens:6002,openRate:51.94,clicks:169,clickRate:1.46,unsubs:30,winner:"Y",type:"mini"},
+  {name:"The Muscle Whisperer Weekly 8th February 2026",variant:"n/a",date:"2026-02-08",recipients:23200,opens:11264,openRate:48.59,clicks:306,clickRate:1.32,unsubs:78,winner:"n/a",type:"main"},
+  {name:"TTFT FEB PROMO NL",variant:"GENERAL",date:"2026-02-09",recipients:3230,opens:1594,openRate:49.36,clicks:25,clickRate:0.77,unsubs:11,winner:"N",type:"mini"},
+  {name:"TTFT FEB PROMO NL",variant:"ACCESSING HIPS",date:"2026-02-09",recipients:3229,opens:1562,openRate:48.40,clicks:62,clickRate:1.92,unsubs:5,winner:"Y",type:"mini"},
+  {name:"TTFT FEB PROMO NL",variant:"ACCESSING HIPS (Winner send)",date:"2026-02-09",recipients:16639,opens:8339,openRate:50.13,clicks:373,clickRate:2.24,unsubs:46,winner:"Y",type:"mini"},
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let startDate = new Date('2025-10-01');
+let endDate   = new Date('2026-02-13');
+let typeFilter = 'all';
+let sortKey = 'date';
+let sortAsc = true;
+let charts = {};
+
+// ── FILTER ────────────────────────────────────────────────────────────────────
+function getFiltered() {
+  return RAW.filter(d => {
+    const dt = new Date(d.date);
+    const inRange = dt >= startDate && dt <= endDate;
+    if (!inRange) return false;
+    if (typeFilter === 'main') return d.type === 'main';
+    if (typeFilter === 'mini') return d.type === 'mini';
+    return true;
+  });
+}
+
+// ── DATE CONTROLS ─────────────────────────────────────────────────────────────
+function setRange(days) {
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-days="${days}"]`).classList.add('active');
+  const end = new Date('2026-02-13');
+  endDate = end;
+  if (days === 0) {
+    startDate = new Date('2025-10-01');
+  } else {
+    startDate = new Date(end - days * 86400000);
+  }
+  document.getElementById('startDate').value = fmt(startDate);
+  document.getElementById('endDate').value = fmt(end);
+  render();
+}
+
+function applyCustom() {
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+  startDate = new Date(document.getElementById('startDate').value);
+  endDate   = new Date(document.getElementById('endDate').value);
+  render();
+}
+
+function setType(t) {
+  typeFilter = t;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.type-btn.${t}`).classList.add('active');
+  render();
+}
+
+function fmt(d) {
+  return d.toISOString().slice(0,10);
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  const data = getFiltered();
+  const mainData = data.filter(d => d.type === 'main');
+  const miniData = data.filter(d => d.type === 'mini');
+
+  renderKPIs(data, mainData, miniData);
+  renderOpenRateChart(data);
+  renderClickRateChart(data);
+  renderVolumeChart(data);
+  renderABTable();
+  renderCampaignTable(data);
+}
+
+// ── KPIs ──────────────────────────────────────────────────────────────────────
+function avg(arr, key) {
+  if (!arr.length) return 0;
+  return arr.reduce((s,d) => s + d[key], 0) / arr.length;
+}
+function sum(arr, key) {
+  return arr.reduce((s,d) => s + d[key], 0);
+}
+function deltaClass(v) {
+  if (v > 0.1) return 'up';
+  if (v < -0.1) return 'down';
+  return 'neutral';
+}
+function deltaArrow(v) {
+  if (v > 0.1) return '▲';
+  if (v < -0.1) return '▼';
+  return '—';
+}
+
+function renderKPIs(data, mainData, miniData) {
+  const mainOpenAvg = avg(mainData.filter(d=>d.variant==='n/a'), 'openRate');
+  const miniOpenAvg = avg(miniData, 'openRate');
+  const mainClickAvg = avg(mainData.filter(d=>d.variant==='n/a'), 'clickRate');
+  const miniClickAvg = avg(miniData, 'clickRate');
+  const diff = mainOpenAvg - miniOpenAvg;
+  const clickDiff = mainClickAvg - miniClickAvg;
+
+  const kpis = [
+    {
+      label:'Main NL — Avg Open Rate', value: mainOpenAvg.toFixed(1)+'%',
+      sub:'Weekly newsletters', cls:'main',
+      delta: mainOpenAvg >= 50 ? {v:1,label:'Above 50% threshold'} : {v:-1,label:'Below 50%'}
+    },
+    {
+      label:'Mini NL — Avg Open Rate', value: miniOpenAvg.toFixed(1)+'%',
+      sub:'Promo campaigns', cls:'mini',
+      delta: miniOpenAvg >= 50 ? {v:1,label:'Above 50% threshold'} : {v:-1,label:'Below 50%'}
+    },
+    {
+      label:'Main NL — Avg Click Rate', value: mainClickAvg.toFixed(2)+'%',
+      sub:'Weekly newsletters', cls:'main',
+      delta: mainClickAvg >= 1.5 ? {v:1,label:'Strong clicks'} : {v:-1,label:'Below 1.5% target'}
+    },
+    {
+      label:'Mini NL — Avg Click Rate', value: miniClickAvg.toFixed(2)+'%',
+      sub:'Promo campaigns', cls:'mini',
+      delta: miniClickAvg >= 1.0 ? {v:1,label:'On target'} : {v:-1,label:'Below 1.0% target'}
+    },
+    {
+      label:'Total Campaigns', value: data.length,
+      sub:`${mainData.filter(d=>d.variant==='n/a').length} weekly · ${[...new Set(miniData.map(d=>d.name))].length} promo`, cls:'neutral',
+      delta:{v:0,label:'In selected range'}
+    },
+    {
+      label:'Open Rate Gap', value: Math.abs(diff).toFixed(1)+'%',
+      sub: miniOpenAvg > mainOpenAvg ? 'Mini NL leads' : 'Main NL leads', cls:'neutral',
+      delta:{v: miniOpenAvg > mainOpenAvg ? 1 : -1, label: miniOpenAvg > mainOpenAvg ? 'Promos outperforming' : 'Weekly leads'}
+    },
+  ];
+
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+    <div class="kpi-card ${k.cls}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.value}</div>
+      <div class="kpi-sub">${k.sub}</div>
+      <div class="kpi-delta ${deltaClass(k.delta.v)}">${deltaArrow(k.delta.v)} ${k.delta.label}</div>
+    </div>
+  `).join('');
+}
+
+// ── OPEN RATE CHART ───────────────────────────────────────────────────────────
+function renderOpenRateChart(data) {
+  const mainOnly = data.filter(d => d.type==='main' && d.variant==='n/a').sort((a,b)=>a.date.localeCompare(b.date));
+  // For mini: use unique campaigns (winner send or first variant per campaign)
+  const miniCampaigns = {};
+  data.filter(d=>d.type==='mini').forEach(d => {
+    if (!miniCampaigns[d.name] || d.winner === 'Y') miniCampaigns[d.name] = d;
+  });
+  const miniOnly = Object.values(miniCampaigns).sort((a,b)=>a.date.localeCompare(b.date));
+
+  if (charts.openRate) charts.openRate.destroy();
+  const ctx = document.getElementById('openRateChart').getContext('2d');
+  charts.openRate = new Chart(ctx, {
+    type: 'line',
+    data: {
+      datasets: [
+        {
+          label: 'Main NL Open Rate',
+          data: mainOnly.map(d=>({x:d.date, y:d.openRate})),
+          borderColor: '#6ee7b7',
+          backgroundColor: 'rgba(110,231,183,0.08)',
+          pointBackgroundColor: '#6ee7b7',
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          tension: 0.3,
+          fill: true,
+        },
+        {
+          label: 'Mini NL Open Rate',
+          data: miniOnly.map(d=>({x:d.date, y:d.openRate})),
+          borderColor: '#f59e0b',
+          backgroundColor: 'rgba(245,158,11,0.08)',
+          pointBackgroundColor: '#f59e0b',
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          tension: 0.3,
+          fill: true,
+          borderDash: [4,3],
+        },
+        {
+          label: '50% Target',
+          data: [...mainOnly, ...miniOnly].map(d=>({x:d.date, y:50})).sort((a,b)=>a.x.localeCompare(b.x)),
+          borderColor: 'rgba(129,140,248,0.4)',
+          borderDash: [6,4],
+          pointRadius: 0,
+          fill: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode:'index', intersect:false },
+      scales: {
+        x: { type:'category', ticks:{ color:'#64748b', font:{size:10} }, grid:{color:'rgba(255,255,255,0.04)'} },
+        y: { min:44, max:56, ticks:{ color:'#64748b', font:{size:10}, callback:v=>v+'%' }, grid:{color:'rgba(255,255,255,0.06)'} }
+      },
+      plugins: {
+        legend: { labels:{ color:'#94a3b8', font:{size:11}, boxWidth:12 } },
+        tooltip: {
+          backgroundColor:'#1e2230',
+          borderColor:'#2a2f3f',
+          borderWidth:1,
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)}%` }
+        }
+      }
+    }
+  });
+}
+
+// ── CLICK RATE CHART ──────────────────────────────────────────────────────────
+function renderClickRateChart(data) {
+  const mainOnly = data.filter(d=>d.type==='main'&&d.variant==='n/a').sort((a,b)=>a.date.localeCompare(b.date));
+  if (charts.click) charts.click.destroy();
+  const ctx = document.getElementById('clickRateChart').getContext('2d');
+  charts.click = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: mainOnly.map(d => d.date.slice(5)),
+      datasets: [{
+        label: 'Click Rate',
+        data: mainOnly.map(d => d.clickRate),
+        backgroundColor: mainOnly.map(d => d.clickRate >= 1.5 ? 'rgba(52,211,153,0.7)' : d.clickRate >= 1.2 ? 'rgba(245,158,11,0.7)' : 'rgba(248,113,113,0.7)'),
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { ticks:{ color:'#64748b', font:{size:9}, maxRotation:45 }, grid:{display:false} },
+        y: { ticks:{ color:'#64748b', font:{size:10}, callback:v=>v+'%' }, grid:{color:'rgba(255,255,255,0.06)'} }
+      },
+      plugins: {
+        legend: { display:false },
+        tooltip: {
+          backgroundColor:'#1e2230',
+          borderColor:'#2a2f3f',
+          borderWidth:1,
+          callbacks: { label: ctx => ` Click Rate: ${ctx.parsed.y.toFixed(2)}%` }
+        }
+      }
+    }
+  });
+}
+
+// ── VOLUME CHART ──────────────────────────────────────────────────────────────
+function renderVolumeChart(data) {
+  const months = {};
+  data.forEach(d => {
+    const m = d.date.slice(0,7);
+    if (!months[m]) months[m] = {main:0, mini:0};
+    if (d.type==='main' && d.variant==='n/a') months[m].main++;
+    else if (d.type==='mini') months[m].mini++;
+  });
+  const labels = Object.keys(months).sort();
+
+  if (charts.volume) charts.volume.destroy();
+  const ctx = document.getElementById('volumeChart').getContext('2d');
+  charts.volume = new Chart(ctx, {
+    type:'bar',
+    data: {
+      labels,
+      datasets:[
+        { label:'Main NL', data: labels.map(l=>months[l].main), backgroundColor:'rgba(110,231,183,0.7)', borderRadius:4 },
+        { label:'Mini NL', data: labels.map(l=>months[l].mini), backgroundColor:'rgba(245,158,11,0.7)', borderRadius:4 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{ stacked:true, ticks:{color:'#64748b',font:{size:10}}, grid:{display:false} },
+        y:{ stacked:true, ticks:{color:'#64748b',font:{size:10},stepSize:1}, grid:{color:'rgba(255,255,255,0.06)'} }
+      },
+      plugins:{
+        legend:{labels:{color:'#94a3b8',font:{size:11},boxWidth:12}},
+        tooltip:{backgroundColor:'#1e2230',borderColor:'#2a2f3f',borderWidth:1}
+      }
+    }
+  });
+}
+
+// ── A/B TABLE ─────────────────────────────────────────────────────────────────
+function renderABTable() {
+  const campaigns = {};
+  RAW.filter(d=>d.type==='mini' && !d.variant.includes('Winner send')).forEach(d => {
+    if (!campaigns[d.name]) campaigns[d.name] = [];
+    campaigns[d.name].push(d);
+  });
+
+  let html = '';
+  Object.entries(campaigns).forEach(([name, variants]) => {
+    const dt = new Date(variants[0].date);
+    if (dt < startDate || dt > endDate) return;
+
+    const maxOR = Math.max(...variants.map(v=>v.openRate));
+    const maxCR = Math.max(...variants.map(v=>v.clickRate));
+
+    html += `<tr><td class="campaign-group" colspan="7">${name} &nbsp;·&nbsp; ${variants[0].date}</td></tr>`;
+    variants.forEach(v => {
+      const orPct = (v.openRate / maxOR * 100).toFixed(0);
+      const crPct = (v.clickRate / maxCR * 100).toFixed(0);
+      const isWinner = v.winner === 'Y';
+      html += `<tr style="${isWinner ? 'background:rgba(52,211,153,0.04)' : ''}">
+        <td style="padding-left:24px">${isWinner ? '🏆 ' : ''}${v.variant}</td>
+        <td>${v.date}</td>
+        <td>${v.recipients.toLocaleString()}</td>
+        <td>
+          <div class="pct-cell">
+            <span class="${v.openRate===maxOR?'rate-good':'rate-value'}">${v.openRate.toFixed(1)}%</span>
+            <div class="pct-bar-wrap"><div class="pct-bar pct-mini" style="width:${orPct}%"></div></div>
+          </div>
+        </td>
+        <td>
+          <div class="pct-cell">
+            <span class="${v.clickRate===maxCR?'rate-good':'rate-value'}">${v.clickRate.toFixed(2)}%</span>
+            <div class="pct-bar-wrap"><div class="pct-bar pct-mini" style="width:${crPct}%"></div></div>
+          </div>
+        </td>
+        <td>${v.unsubs}</td>
+        <td>${isWinner ? '<span class="winner-badge">WINNER</span>' : '—'}</td>
+      </tr>`;
+    });
+  });
+
+  document.getElementById('abBody').innerHTML = html || '<tr><td colspan="7" class="no-data">No A/B tests in selected range</td></tr>';
+}
+
+// ── CAMPAIGN TABLE ────────────────────────────────────────────────────────────
+function sortTable(key) {
+  if (sortKey === key) sortAsc = !sortAsc;
+  else { sortKey = key; sortAsc = true; }
+  render();
+}
+
+function rateClass(v, good, warn) {
+  if (v >= good) return 'rate-good';
+  if (v >= warn) return 'rate-warn';
+  return 'rate-bad';
+}
+
+function renderCampaignTable(data) {
+  const keyMap = { name:'name', date:'date', recipients:'recipients', openRate:'openRate', clickRate:'clickRate', unsubs:'unsubs' };
+  const sorted = [...data].sort((a,b) => {
+    const k = keyMap[sortKey] || 'date';
+    const av = a[k], bv = b[k];
+    if (typeof av === 'string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+    return sortAsc ? av - bv : bv - av;
+  });
+
+  document.getElementById('campaignCount').textContent = `${sorted.length} campaigns`;
+  document.getElementById('campaignBody').innerHTML = sorted.map(d => `
+    <tr>
+      <td title="${d.variant !== 'n/a' ? 'Variant: ' + d.variant : ''}">${d.name.replace(/The Muscle Whisperer Weekly /,'MW ')}${d.variant!=='n/a'?`<br><span style="color:var(--muted);font-size:10px">${d.variant}</span>`:''}</td>
+      <td>${d.date}</td>
+      <td><span class="type-pill ${d.type==='main'?'pill-main':'pill-mini'}">${d.type==='main'?'Main NL':'Mini NL'}</span></td>
+      <td>${d.recipients.toLocaleString()}</td>
+      <td class="${rateClass(d.openRate, 50, 47)}">${d.openRate.toFixed(1)}%</td>
+      <td class="${rateClass(d.clickRate, 1.5, 1.0)}">${d.clickRate.toFixed(2)}%</td>
+      <td class="${d.unsubs > 100 ? 'rate-bad' : d.unsubs > 75 ? 'rate-warn' : 'rate-good'}">${d.unsubs}</td>
+    </tr>
+  `).join('');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
